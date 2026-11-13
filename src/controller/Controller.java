@@ -99,7 +99,8 @@ public class Controller {
                 if (previewLine == null) {
                     return;
                 }
-                polygon.addLine(new Line(previewLine.getPoint1(), getPoint(event), LINE_COLOR));
+                Point finalPoint = snapPoint(previewLine.getPoint1(), getPoint(event), event.isShiftDown());
+                polygon.addLine(new Line(previewLine.getPoint1(), finalPoint, LINE_COLOR));
                 previewLine = null;
                 render();
             }
@@ -109,7 +110,8 @@ public class Controller {
             @Override
             public void mouseDragged(MouseEvent event) {
                 if (previewLine != null) {
-                    previewLine = new Line(previewLine.getPoint1(), getPoint(event), PREVIEW_COLOR);
+                    Point currentPoint = snapPoint(previewLine.getPoint1(), getPoint(event), event.isShiftDown());
+                    previewLine = new Line(previewLine.getPoint1(), currentPoint, PREVIEW_COLOR);
                     render();
                 }
             }
@@ -211,6 +213,23 @@ public class Controller {
             result.addLine(new Line(vertices.get(i), vertices.get(i + 1), color));
         }
         return result;
+    }
+
+    private Point snapPoint(Point start, Point current, boolean shiftDown) {
+        if (!shiftDown) {
+            return current;
+        }
+        int dx = current.getX() - start.getX();
+        int dy = current.getY() - start.getY();
+        if (dx == 0 && dy == 0) {
+            return current;
+        }
+        double angle = Math.atan2(dy, dx);
+        double snappedAngle = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
+        double distance = Math.hypot(dx, dy);
+        int snappedX = (int) Math.round(start.getX() + distance * Math.cos(snappedAngle));
+        int snappedY = (int) Math.round(start.getY() + distance * Math.sin(snappedAngle));
+        return new Point(snappedX, snappedY);
     }
 
 }
