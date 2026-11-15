@@ -1,5 +1,6 @@
 package controller;
 
+import graphics.clipping.CohenSutherlandClipper;
 import graphics.filler.ScanlineFiller;
 import graphics.filler.RecursiveSeedFiller;
 import graphics.filler.SeedFiller;
@@ -29,29 +30,36 @@ import static javax.swing.KeyStroke.getKeyStroke;
 
 public class Controller {
 
-    /* TODO add a new polygon called squareClipper
-       TODO make a function that makes it when i press and drag mouse i draw a square (saves in squareClipper)
-       TODO enable this function only once a button is press on the toolbar (not added yet)
-       TODO make the Square clear its self when drawing a new one
-       TODO Clear it on clearDrawing
-       TODO make the square be a clipper for CohenSutherLandClipper
-       TODO make it that only one clipper or zero clippers can be active at a time
-    */
     private final Canvas canvas;
     private final Toolbar toolbar;
 
+    private final PolygonClipper sutherlandHodgmanClipper;
+    private final PolygonClipper cohenSutherlandClipper;
+    private Polygon clippingPolygon;
+    private Polygon squareForClipper;
+
     private Line previewLine;
     private final Polygon polygon;
-    private final PolygonClipper clipper;
-    private Polygon clippingPolygon;
     private final PolygonRasterizer polygonRasterizer;
+
+    private boolean squareDrawingMode;
+    private Point squareStartPoint;
+    private Point squareCurrentPoint;
 
     private Point seedFillPoint;
     private boolean seedFillMode;
     private final SeedFiller seedFiller;
     private final ScanlineFiller scanlineFiller;
 
-    private boolean vKeyHeld;
+
+    // Active clipper method - fixed list of values:D
+    private enum ClipperType {
+        NONE,
+        SUTHERLAND_HODGMAN,
+        COHEN_SUTHERLAND
+    }
+    private ClipperType activeClipper = ClipperType.NONE;
+
 
     private static final int LINE_COLOR = Color.WHITE.getRGB();
     private static final int PREVIEW_COLOR = Color.RED.getRGB();
@@ -72,17 +80,20 @@ public class Controller {
         this.canvas = canvas;
         this.toolbar = toolbar;
         this.polygon = new Polygon();
-        this.clipper = new SutherlandHodgmanClipper();
+        this.sutherlandHodgmanClipper = new SutherlandHodgmanClipper();
+        this.cohenSutherlandClipper = new CohenSutherlandClipper();
         this.scanlineFiller = new ScanlineFiller(canvas.getRaster());
         this.seedFiller = new RecursiveSeedFiller(canvas.getRaster());
         this.polygonRasterizer = new PolygonOutlineRasterizer(new XiaolinWuLineRasterizer(canvas.getRaster()));
         this.clippingPolygon = null;
+        this.squareForClipper = null;
     }
 
     public void init() {
-        toolbar.addClearListener(_ -> clearDrawing());
+
         toolbar.addSeedFillListener(_ -> toggleSeedFillMode());
-        toolbar.addClipperListener(_ -> toggleClippingTriangle());
+        toolbar.addClipperHodgmanListener(_ -> toggleSutherlandHodgmanClipper());
+        toolbar.addSquareClipperListener(_ -> toggleSquareDrawingMode());
         canvas.getInputMap(WHEN_IN_FOCUSED_WINDOW).put(getKeyStroke(VK_C, 0), "clearCanvas");
         canvas.getActionMap().put("clearCanvas", new AbstractAction() {
             @Override
@@ -97,6 +108,10 @@ public class Controller {
                 if (event.getButton() == MouseEvent.BUTTON1) {
                     if (seedFillMode) {
                         fillAt(event);
+                    } else if (squareDrawingMode) {
+                        squareStartPoint = getPoint(event);
+                        squareCurrentPoint = squareStartPoint;
+                        render();
                     } else {
                         startLine(event);
                     }
@@ -106,6 +121,17 @@ public class Controller {
             @Override
             public void mouseReleased(MouseEvent event) {
                 if (event.getButton() != MouseEvent.BUTTON1) {
+                    return;
+                }
+
+                if (squareDrawingMode && squareStartPoint != null) {
+                    Point endPoint = getPoint(event);
+                    squareForClipper = createRectangle(squareStartPoint, endPoint, CLIPPING_POLYGON_COLOR);
+                    squareStartPoint = null;
+                    squareCurrentPoint = null;
+                    squareDrawingMode = false; // Exit mode after drawing
+                    activeClipper = ClipperType.COHEN_SUTHERLAND;
+                    render();
                     return;
                 }
 
@@ -122,7 +148,10 @@ public class Controller {
         canvas.addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseDragged(MouseEvent event) {
-                if (previewLine != null) {
+                if (squareDrawingMode && squareStartPoint != null) {
+                    squareCurrentPoint = getPoint(event);
+                    render();
+                } else if (previewLine != null) {
                     Point currentPoint = snapPoint(previewLine.getPoint1(), getPoint(event), event.isShiftDown());
                     previewLine = new Line(previewLine.getPoint1(), currentPoint, PREVIEW_COLOR);
                     render();
@@ -138,18 +167,23 @@ public class Controller {
         Polygon subject = withPreviewLine(polygon, previewLine);
         Polygon clipped = null;
 
-        if (clippingPolygon != null) {
+
+        if (activeClipper == ClipperType.SUTHERLAND_HODGMAN && clippingPolygon != null) {
             try {
-                clipped = clipper.clip(subject, clippingPolygon);
+                clipped = sutherlandHodgmanClipper.clip(subject, clippingPolygon);
             } catch (UnsupportedOperationException | IllegalArgumentException e) {
                 clipped = null;
             }
-            // Fill the clipped portion if clipping is active
             if (clipped != null) {
                 scanlineFiller.fill(clipped, FILL_COLOR);
             }
+        } else if (activeClipper == ClipperType.COHEN_SUTHERLAND && squareForClipper != null) {
+            try {
+                clipped = cohenSutherlandClipper.clip(subject, squareForClipper);
+            } catch (UnsupportedOperationException | IllegalArgumentException e) {
+                clipped = null;
+            }
         } else {
-            // Fill the drawn polygon directly when clipping is turned off
             scanlineFiller.fill(subject, FILL_COLOR);
         }
 
@@ -159,8 +193,17 @@ public class Controller {
             polygonRasterizer.rasterize(withColor(clipped, CLIPPED_COLOR), null);
         }
 
-        if (clippingPolygon != null) {
+        // Rasterize active clipping boundary
+        if (activeClipper == ClipperType.SUTHERLAND_HODGMAN && clippingPolygon != null) {
             polygonRasterizer.rasterize(clippingPolygon, null);
+        } else if (activeClipper == ClipperType.COHEN_SUTHERLAND && squareForClipper != null) {
+            polygonRasterizer.rasterize(squareForClipper, null);
+        }
+
+        // Rasterize preview square while dragging
+        if (squareStartPoint != null && squareCurrentPoint != null) {
+            Polygon previewSquare = createRectangle(squareStartPoint, squareCurrentPoint, CLIPPING_POLYGON_COLOR);
+            polygonRasterizer.rasterize(previewSquare, null);
         }
 
         if (seedFillPoint != null) {
@@ -174,7 +217,12 @@ public class Controller {
         previewLine = null;
         seedFillPoint = null;
         seedFillMode = false;
+        squareDrawingMode = false;
+        squareStartPoint = null;
+        squareCurrentPoint = null;
         clippingPolygon = null;
+        squareForClipper = null;
+        activeClipper = ClipperType.NONE;
         toolbar.setSeedFillMode(false);
         render();
     }
@@ -259,12 +307,47 @@ public class Controller {
         return new Point(snappedX, snappedY);
     }
 
-    private void toggleClippingTriangle() {
-        if (clippingPolygon == null) {
-            clippingPolygon = createPolygon(CLIPPING_POLYGON_VERTICES, CLIPPING_POLYGON_COLOR);
-        } else {
+    private void toggleSutherlandHodgmanClipper() {
+        squareDrawingMode = false;
+        squareStartPoint = null;
+        squareCurrentPoint = null;
+
+        // Ensure mutual exclusivity and proper toggling
+        if (activeClipper == ClipperType.SUTHERLAND_HODGMAN) {
+            activeClipper = ClipperType.NONE;
             clippingPolygon = null;
+        } else {
+            activeClipper = ClipperType.SUTHERLAND_HODGMAN;
+            clippingPolygon = createPolygon(CLIPPING_POLYGON_VERTICES, CLIPPING_POLYGON_COLOR);
+            squareForClipper = null;
         }
         render();
+    }
+
+    private void toggleSquareDrawingMode() {
+        squareDrawingMode = !squareDrawingMode;
+        seedFillMode = false;
+        clippingPolygon = null;
+        if (squareDrawingMode) {
+            activeClipper = ClipperType.NONE; // Will become COHEN_SUTHERLAND once drawn
+        }
+        render();
+    }
+
+    private Polygon createRectangle(Point p1, Point p2, int color) {
+        int xMin = Math.min(p1.getX(), p2.getX());
+        int yMin = Math.min(p1.getY(), p2.getY());
+        int xMax = Math.max(p1.getX(), p2.getX());
+        int yMax = Math.max(p1.getY(), p2.getY());
+
+        // Always define vertices in a strict, consistent clockwise order:
+        // Top-Left -> Top-Right -> Bottom-Right -> Bottom-Left
+        List<Point> vertices = List.of(
+                new Point(xMin, yMin),
+                new Point(xMax, yMin),
+                new Point(xMax, yMax),
+                new Point(xMin, yMax)
+        );
+        return createPolygon(vertices, color);
     }
 }

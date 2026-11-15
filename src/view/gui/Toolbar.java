@@ -13,9 +13,9 @@ import view.gui.icons.TrashIcon;
 
 public final class Toolbar extends JPanel {
 
-    private final Button clearButton;
     private final Button seedFillButton;
-    private final Button clipperButton;
+    private final Button clipperHodgmanButton;
+    private final Button clipperCohenButton;
 
     private static final Color DIVIDER = new Color(0x3A3E43);
     private static final Color BACKGROUND = new Color(0x25282C);
@@ -35,18 +35,19 @@ public final class Toolbar extends JPanel {
         fillControls.add(seedFillButton);
         add(fillControls, BorderLayout.WEST);
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        clearButton = new Button("Vymazat", new TrashIcon());
-        actions.setOpaque(false);
-        actions.add(clearButton);
-        add(actions, BorderLayout.EAST);
 
-        JPanel ClipperHodgman = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        clipperButton = new Button("Clipper-Hodgman", false);
+
+        JPanel ClipperHodgman = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        clipperHodgmanButton = new Button("Clipper-Hodgman", false);
         ClipperHodgman.setOpaque(false);
-        ClipperHodgman.add(clipperButton);
-        add(ClipperHodgman, BorderLayout.CENTER);
+        ClipperHodgman.add(clipperHodgmanButton);
+        add(ClipperHodgman, BorderLayout.EAST);
 
+        JPanel ClipperCohen = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 0));
+        clipperCohenButton = new Button("Clipper-ft", false);
+        ClipperCohen.setOpaque(false);
+        ClipperCohen.add(clipperCohenButton);
+        add(ClipperCohen, BorderLayout.CENTER);
 
     }
 
@@ -61,13 +62,11 @@ public final class Toolbar extends JPanel {
         seedFillButton.setText(active ? "Vyberte bod" : "Seed fill");
     }
 
-    public void addClearListener(ActionListener listener) {
-        clearButton.addActionListener(listener);
-    }
-
     public void addSeedFillListener(ActionListener listener) {
         seedFillButton.addActionListener(listener);
     }
 
-    public void addClipperListener(ActionListener listener) {clipperButton.addActionListener(listener);}
+    public void addSquareClipperListener(ActionListener listener) {clipperCohenButton.addActionListener(listener);}
+
+    public void addClipperHodgmanListener(ActionListener listener) {clipperHodgmanButton.addActionListener(listener);}
 }
