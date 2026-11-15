@@ -15,6 +15,7 @@ public final class Toolbar extends JPanel {
 
     private final Button clearButton;
     private final Button seedFillButton;
+    private final Button clipperButton;
 
     private static final Color DIVIDER = new Color(0x3A3E43);
     private static final Color BACKGROUND = new Color(0x25282C);
@@ -39,6 +40,13 @@ public final class Toolbar extends JPanel {
         actions.setOpaque(false);
         actions.add(clearButton);
         add(actions, BorderLayout.EAST);
+
+        JPanel clipper = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        clipperButton = new Button("Clipper", false);
+        clipper.setOpaque(false);
+        clipper.add(clipperButton);
+        add(clipper, BorderLayout.CENTER);
+
     }
 
     @Override
@@ -60,4 +68,5 @@ public final class Toolbar extends JPanel {
         seedFillButton.addActionListener(listener);
     }
 
+    public void addClipperListener(ActionListener listener) {clipperButton.addActionListener(listener);}
 }

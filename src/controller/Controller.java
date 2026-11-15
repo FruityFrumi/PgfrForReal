@@ -35,7 +35,7 @@ public class Controller {
     private Line previewLine;
     private final Polygon polygon;
     private final PolygonClipper clipper;
-    private final Polygon clippingTriangle;
+    private Polygon clippingPolygon;
     private final PolygonRasterizer polygonRasterizer;
 
     private Point seedFillPoint;
@@ -43,14 +43,16 @@ public class Controller {
     private final SeedFiller seedFiller;
     private final ScanlineFiller scanlineFiller;
 
+    private boolean vKeyHeld;
+
     private static final int LINE_COLOR = Color.WHITE.getRGB();
     private static final int PREVIEW_COLOR = Color.RED.getRGB();
     private static final int ORIGINAL_COLOR = new Color(0x9099A3).getRGB();
     private static final int CLIPPED_COLOR = new Color(0xA4F2DF).getRGB();
-    private static final int CLIPPING_TRIANGLE_COLOR = new Color(0xE6B85C).getRGB();
+    private static final int CLIPPING_POLYGON_COLOR = new Color(0xE6B85C).getRGB();
     private static final int FILL_COLOR = new Color(0x58BFA9).getRGB();
 
-    private static final List<Point> CLIPPING_TRIANGLE_VERTICES = List.of(
+    private static final List<Point> CLIPPING_POLYGON_VERTICES = List.of(
             new Point(250, 100),
             new Point(450, 200),
             new Point(400, 450),
@@ -66,12 +68,13 @@ public class Controller {
         this.scanlineFiller = new ScanlineFiller(canvas.getRaster());
         this.seedFiller = new RecursiveSeedFiller(canvas.getRaster());
         this.polygonRasterizer = new PolygonOutlineRasterizer(new XiaolinWuLineRasterizer(canvas.getRaster()));
-        this.clippingTriangle = createPolygon(CLIPPING_TRIANGLE_VERTICES, CLIPPING_TRIANGLE_COLOR);
+        this.clippingPolygon = null;
     }
 
     public void init() {
         toolbar.addClearListener(_ -> clearDrawing());
         toolbar.addSeedFillListener(_ -> toggleSeedFillMode());
+        toolbar.addClipperListener(_ -> toggleClippingTriangle());
         canvas.getInputMap(WHEN_IN_FOCUSED_WINDOW).put(getKeyStroke(VK_C, 0), "clearCanvas");
         canvas.getActionMap().put("clearCanvas", new AbstractAction() {
             @Override
@@ -125,20 +128,33 @@ public class Controller {
     private void render() {
         canvas.clear();
         Polygon subject = withPreviewLine(polygon, previewLine);
-        Polygon clipped;
-        try {
-            clipped = clipper.clip(subject, clippingTriangle);
-        } catch (UnsupportedOperationException unfinishedClipper) {
-            clipped = null;
+        Polygon clipped = null;
+
+        if (clippingPolygon != null) {
+            try {
+                clipped = clipper.clip(subject, clippingPolygon);
+            } catch (UnsupportedOperationException | IllegalArgumentException e) {
+                clipped = null;
+            }
+            // Fill the clipped portion if clipping is active
+            if (clipped != null) {
+                scanlineFiller.fill(clipped, FILL_COLOR);
+            }
+        } else {
+            // Fill the drawn polygon directly when clipping is turned off
+            scanlineFiller.fill(subject, FILL_COLOR);
         }
-        if (clipped != null) {
-            scanlineFiller.fill(clipped, FILL_COLOR);
-        }
+
         polygonRasterizer.rasterize(withColor(polygon, ORIGINAL_COLOR), previewLine);
+
         if (clipped != null) {
             polygonRasterizer.rasterize(withColor(clipped, CLIPPED_COLOR), null);
         }
-        polygonRasterizer.rasterize(clippingTriangle, null);
+
+        if (clippingPolygon != null) {
+            polygonRasterizer.rasterize(clippingPolygon, null);
+        }
+
         if (seedFillPoint != null) {
             seedFiller.fill(seedFillPoint.getX(), seedFillPoint.getY(), canvas.getBackgroundColor(), FILL_COLOR);
         }
@@ -150,6 +166,7 @@ public class Controller {
         previewLine = null;
         seedFillPoint = null;
         seedFillMode = false;
+        clippingPolygon = null;
         toolbar.setSeedFillMode(false);
         render();
     }
@@ -234,4 +251,12 @@ public class Controller {
         return new Point(snappedX, snappedY);
     }
 
+    private void toggleClippingTriangle() {
+        if (clippingPolygon == null) {
+            clippingPolygon = createPolygon(CLIPPING_POLYGON_VERTICES, CLIPPING_POLYGON_COLOR);
+        } else {
+            clippingPolygon = null;
+        }
+        render();
+    }
 }
