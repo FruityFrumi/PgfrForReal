@@ -9,7 +9,7 @@ import java.awt.event.ActionListener;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 
-import view.gui.icons.TrashIcon;
+
 
 public final class Toolbar extends JPanel {
 
