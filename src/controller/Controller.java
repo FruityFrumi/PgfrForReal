@@ -52,7 +52,7 @@ public class Controller {
     private final ScanlineFiller scanlineFiller;
 
 
-    // Active clipper method - fixed list of values:D
+    // Active clipper method - fixed list of values
     private enum ClipperType {
         NONE,
         SUTHERLAND_HODGMAN,
@@ -329,7 +329,7 @@ public class Controller {
         seedFillMode = false;
         clippingPolygon = null;
         if (squareDrawingMode) {
-            activeClipper = ClipperType.NONE; // Will become COHEN_SUTHERLAND once drawn
+            activeClipper = ClipperType.NONE;
         }
         render();
     }

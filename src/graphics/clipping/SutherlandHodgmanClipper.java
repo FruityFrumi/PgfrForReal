@@ -42,7 +42,7 @@ public final class SutherlandHodgmanClipper implements PolygonClipper {
             Point a = boundaryVertices.get(i);
             Point b = boundaryVertices.get((i + 1) % n);
 
-            // TODO 6: Pro každou hranu zavolejte metodu clipEdge(). Výsledek aktuálního ořezání použijte jako vstup dalšího.
+            //  Pro každou hranu zavolejte metodu clipEdge(). Výsledek aktuálního ořezání použijte jako vstup dalšího.
             //         Pokud během ořezávání zůstanou méně než 3 vrcholy, vraťte prázdný Polygon.
             outputVertices = clipEdge(outputVertices, a, b, ccw);
             if (outputVertices.size() < 3) {

@@ -44,7 +44,7 @@ public final class Toolbar extends JPanel {
         add(ClipperHodgman, BorderLayout.EAST);
 
         JPanel ClipperCohen = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 0));
-        clipperCohenButton = new Button("Clipper-ft", false);
+        clipperCohenButton = new Button("Clipper-Cohen", false);
         ClipperCohen.setOpaque(false);
         ClipperCohen.add(clipperCohenButton);
         add(ClipperCohen, BorderLayout.CENTER);
