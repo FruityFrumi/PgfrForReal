@@ -41,11 +41,12 @@ public final class Toolbar extends JPanel {
         actions.add(clearButton);
         add(actions, BorderLayout.EAST);
 
-        JPanel clipper = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        clipperButton = new Button("Clipper", false);
-        clipper.setOpaque(false);
-        clipper.add(clipperButton);
-        add(clipper, BorderLayout.CENTER);
+        JPanel ClipperHodgman = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        clipperButton = new Button("Clipper-Hodgman", false);
+        ClipperHodgman.setOpaque(false);
+        ClipperHodgman.add(clipperButton);
+        add(ClipperHodgman, BorderLayout.CENTER);
+
 
     }
 

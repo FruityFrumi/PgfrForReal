@@ -29,6 +29,14 @@ import static javax.swing.KeyStroke.getKeyStroke;
 
 public class Controller {
 
+    /* TODO add a new polygon called squareClipper
+       TODO make a function that makes it when i press and drag mouse i draw a square (saves in squareClipper)
+       TODO enable this function only once a button is press on the toolbar (not added yet)
+       TODO make the Square clear its self when drawing a new one
+       TODO Clear it on clearDrawing
+       TODO make the square be a clipper for CohenSutherLandClipper
+       TODO make it that only one clipper or zero clippers can be active at a time
+    */
     private final Canvas canvas;
     private final Toolbar toolbar;
 
