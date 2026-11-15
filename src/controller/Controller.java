@@ -51,9 +51,11 @@ public class Controller {
     private static final int FILL_COLOR = new Color(0x58BFA9).getRGB();
 
     private static final List<Point> CLIPPING_TRIANGLE_VERTICES = List.of(
-        new Point(250, 100),
-        new Point(480, 470),
-        new Point(40, 470)
+            new Point(250, 100),
+            new Point(450, 200),
+            new Point(400, 450),
+            new Point(100, 450),
+            new Point(50, 250)
     );
 
     public Controller(Canvas canvas, Toolbar toolbar) {
