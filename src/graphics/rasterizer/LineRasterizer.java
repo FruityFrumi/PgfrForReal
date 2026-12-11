@@ -1,9 +1,9 @@
 package graphics.rasterizer;
 
-import model.Line;
+import transforms.Point2D;
 
 public interface LineRasterizer {
 
-    void rasterize(Line line); 
+    void rasterize(Point2D point1, Point2D point2, int color);
 
 }

@@ -9,19 +9,13 @@ public class RasterImage implements Raster {
 
     private final BufferedImage image;
 
+    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Constructors -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
+
     public RasterImage(int width, int height) {
         image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
     }
 
-    @Override
-    public int getWidth() {
-        return image.getWidth();
-    }
-
-    @Override
-    public int getHeight() {
-        return image.getHeight();
-    }
+    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- */
 
     @Override
     public void clear(Integer value) {
@@ -35,19 +29,21 @@ public class RasterImage implements Raster {
         device.drawImage(image, 0, 0, null);
     }
 
+
+    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Getters -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
     @Override
-    public Integer getPixel(int x, int y) {
-        if (x < 0 || x >= getWidth() || y < 0 || y >= getHeight()) {
-            return null;
-        }
-        return image.getRGB(x, y);
+    public int getWidth() {
+        return image.getWidth();
     }
 
     @Override
-    public void setPixel(int x, int y, Integer value) {
-        if (x >= 0 && x < getWidth() && y >= 0 && y < getHeight()) {
-            image.setRGB(x, y, value);
-        }
+    public int getHeight() {
+        return image.getHeight();
+    }
+
+    @Override
+    public Graphics2D createGraphics() {
+        return image.createGraphics();
     }
 
 }

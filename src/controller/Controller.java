@@ -1,353 +1,221 @@
 package controller;
 
-import graphics.clipping.CohenSutherlandClipper;
-import graphics.filler.ScanlineFiller;
-import graphics.filler.RecursiveSeedFiller;
-import graphics.filler.SeedFiller;
-import graphics.clipping.PolygonClipper;
-import graphics.clipping.SutherlandHodgmanClipper;
-import graphics.rasterizer.PolygonOutlineRasterizer;
-import graphics.rasterizer.PolygonRasterizer;
-import graphics.rasterizer.XiaolinWuLineRasterizer;
-import model.Line;
-import model.Point;
-import model.Polygon;
+import graphics.mesh.*;
+import graphics.rasterizer.GraphicsLineRasterizer;
+import graphics.rasterizer.WireframeMeshRenderer;
+import transforms.*;
 import view.Canvas;
 import view.gui.Toolbar;
 
 import java.awt.Color;
 import java.awt.event.ActionEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.awt.event.MouseMotionAdapter;
-import java.util.List;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 
 import javax.swing.AbstractAction;
+import javax.swing.SwingUtilities;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 
-import static java.awt.event.KeyEvent.VK_C;
 import static javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW;
 import static javax.swing.KeyStroke.getKeyStroke;
 
 public class Controller {
 
+
+
+    private final Cone cone;
+    private final Pyramid pyramid;
+    private final Ball ball;
+
     private final Canvas canvas;
     private final Toolbar toolbar;
-
-    private final PolygonClipper sutherlandHodgmanClipper;
-    private final PolygonClipper cohenSutherlandClipper;
-    private Polygon clippingPolygon;
-    private Polygon squareForClipper;
-
-    private Line previewLine;
-    private final Polygon polygon;
-    private final PolygonRasterizer polygonRasterizer;
-
-    private boolean squareDrawingMode;
-    private Point squareStartPoint;
-    private Point squareCurrentPoint;
-
-    private Point seedFillPoint;
-    private boolean seedFillMode;
-    private final SeedFiller seedFiller;
-    private final ScanlineFiller scanlineFiller;
-
-
-    // Active clipper method - fixed list of values
-    private enum ClipperType {
-        NONE,
-        SUTHERLAND_HODGMAN,
-        COHEN_SUTHERLAND
-    }
-    private ClipperType activeClipper = ClipperType.NONE;
-
-
-    private static final int LINE_COLOR = Color.WHITE.getRGB();
-    private static final int PREVIEW_COLOR = Color.RED.getRGB();
-    private static final int ORIGINAL_COLOR = new Color(0x9099A3).getRGB();
-    private static final int CLIPPED_COLOR = new Color(0xA4F2DF).getRGB();
-    private static final int CLIPPING_POLYGON_COLOR = new Color(0xE6B85C).getRGB();
-    private static final int FILL_COLOR = new Color(0x58BFA9).getRGB();
-
-    private static final List<Point> CLIPPING_POLYGON_VERTICES = List.of(
-            new Point(250, 100),
-            new Point(450, 200),
-            new Point(400, 450),
-            new Point(100, 450),
-            new Point(50, 250)
-    );
+    private final CameraController cameraController;
+    private final WireframeMeshRenderer meshRenderer;
+    private final Solid bezier;
+    private final Solid ferguson;
+    private final Solid coon;
 
     public Controller(Canvas canvas, Toolbar toolbar) {
         this.canvas = canvas;
         this.toolbar = toolbar;
-        this.polygon = new Polygon();
-        this.sutherlandHodgmanClipper = new SutherlandHodgmanClipper();
-        this.cohenSutherlandClipper = new CohenSutherlandClipper();
-        this.scanlineFiller = new ScanlineFiller(canvas.getRaster());
-        this.seedFiller = new RecursiveSeedFiller(canvas.getRaster());
-        this.polygonRasterizer = new PolygonOutlineRasterizer(new XiaolinWuLineRasterizer(canvas.getRaster()));
-        this.clippingPolygon = null;
-        this.squareForClipper = null;
+        this.canvas.setFocusable(true);
+        this.meshRenderer = new WireframeMeshRenderer(
+            new GraphicsLineRasterizer(canvas.getRaster()),
+            canvas.getRaster().getWidth(),
+            canvas.getRaster().getHeight()
+        );
+
+
+        this.bezier = Curve.bezier();
+        this.ferguson = Curve.ferguson();
+        this.coon = Curve.coons();
+
+        this.ball = new Ball();
+        this.pyramid = new Pyramid();
+        this.cone = new Cone();
+
+
+
+        toolbar.registerShapeOption("pyramida");
+        toolbar.getShapeOptions().get("pyramida").setSelected(true);
+
+        toolbar.registerShapeOption("kužel");
+        toolbar.getShapeOptions().get("kužel").setSelected(true);
+
+        toolbar.registerShapeOption("koule");
+        toolbar.getShapeOptions().get("koule").setSelected(true);
+
+        toolbar.registerShapeOption("ferguson");
+        toolbar.getShapeOptions().get("ferguson").setSelected(false);
+
+        toolbar.registerShapeOption("bezier");
+        toolbar.getShapeOptions().get("bezier").setSelected(false);
+
+        toolbar.registerShapeOption("Conns");
+        toolbar.getShapeOptions().get("Conns").setSelected(false);
+
+
+
+        this.cameraController = new CameraController(canvas, this::render, 0.1, 100.0);
+
+
     }
 
     public void init() {
-
-        toolbar.addSeedFillListener(_ -> toggleSeedFillMode());
-        toolbar.addClipperHodgmanListener(_ -> toggleSutherlandHodgmanClipper());
-        toolbar.addSquareClipperListener(_ -> toggleSquareDrawingMode());
-        canvas.getInputMap(WHEN_IN_FOCUSED_WINDOW).put(getKeyStroke(VK_C, 0), "clearCanvas");
-        canvas.getActionMap().put("clearCanvas", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent event) {
-                clearDrawing();
-            }
-        });
-
-        canvas.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent event) {
-                if (event.getButton() == MouseEvent.BUTTON1) {
-                    if (seedFillMode) {
-                        fillAt(event);
-                    } else if (squareDrawingMode) {
-                        squareStartPoint = getPoint(event);
-                        squareCurrentPoint = squareStartPoint;
-                        render();
-                    } else {
-                        startLine(event);
-                    }
-                }
-            }
-
-            @Override
-            public void mouseReleased(MouseEvent event) {
-                if (event.getButton() != MouseEvent.BUTTON1) {
-                    return;
-                }
-
-                if (squareDrawingMode && squareStartPoint != null) {
-                    Point endPoint = getPoint(event);
-                    squareForClipper = createRectangle(squareStartPoint, endPoint, CLIPPING_POLYGON_COLOR);
-                    squareStartPoint = null;
-                    squareCurrentPoint = null;
-                    squareDrawingMode = false; // Exit mode after drawing
-                    activeClipper = ClipperType.COHEN_SUTHERLAND;
-                    render();
-                    return;
-                }
-
-                if (previewLine == null) {
-                    return;
-                }
-                Point finalPoint = snapPoint(previewLine.getPoint1(), getPoint(event), event.isShiftDown());
-                polygon.addLine(new Line(previewLine.getPoint1(), finalPoint, LINE_COLOR));
-                previewLine = null;
-                render();
-            }
-        });
-
-        canvas.addMouseMotionListener(new MouseMotionAdapter() {
-            @Override
-            public void mouseDragged(MouseEvent event) {
-                if (squareDrawingMode && squareStartPoint != null) {
-                    squareCurrentPoint = getPoint(event);
-                    render();
-                } else if (previewLine != null) {
-                    Point currentPoint = snapPoint(previewLine.getPoint1(), getPoint(event), event.isShiftDown());
-                    previewLine = new Line(previewLine.getPoint1(), currentPoint, PREVIEW_COLOR);
-                    render();
-                }
-            }
-        });
-
+        registerToolbarActions();
+        registerShapesPopupListener();
+        registerInputListeners();
+        registerResetShortcut();
         render();
+    }
+
+    private void registerToolbarActions() {
+        toolbar.getAxesCheckBox().addActionListener(_ -> render());
+
+        toolbar.getResetButton().addActionListener(_ -> resetScene());
+        toolbar.getShapesButton().addActionListener(_ -> showShapesMenu());
+
+        toolbar.getShapeOptions().get("Conns").addActionListener(_ -> render());
+        toolbar.getShapeOptions().get("bezier").addActionListener(_ -> render());
+        toolbar.getShapeOptions().get("ferguson").addActionListener(_ -> render());
+        toolbar.getShapeOptions().get("koule").addActionListener(_ -> render());
+        toolbar.getShapeOptions().get("kužel").addActionListener(_ -> render());
+        toolbar.getShapeOptions().get("pyramida").addActionListener(_ -> render());
+    }
+
+    private void showShapesMenu() {
+        toolbar.getShapesPopup().show(
+            toolbar.getShapesButton(), 0,
+            toolbar.getShapesButton().getHeight()
+        );
+    }
+
+    private void restoreToolbarFocus() {
+        SwingUtilities.invokeLater(toolbar::requestFocusInWindow);
+    }
+
+    private void registerShapesPopupListener() {
+        toolbar.getShapesPopup().addPopupMenuListener(new PopupMenuListener() {
+            @Override
+            public void popupMenuCanceled(PopupMenuEvent e) {
+                restoreToolbarFocus();
+            }
+
+            @Override
+            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {}
+
+            @Override
+            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+                restoreToolbarFocus();
+            }
+        });
+    }
+
+    private void registerResetShortcut() {
+        // A window-level binding lets R reset the scene even when the canvas does not have focus.
+        canvas.getInputMap(WHEN_IN_FOCUSED_WINDOW).put(getKeyStroke(KeyEvent.VK_R, 0), "resetScene");
+        canvas.getActionMap().put("resetScene", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                resetScene();
+            }
+        });
+    }
+
+    private void registerInputListeners() {
+        canvas.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (cameraController.handleKeyPressed(e.getKeyCode())) {
+                    render();
+                }
+            }
+        });
+
+        canvas.addMouseMotionListener(cameraController);
+        canvas.addMouseListener(cameraController);
     }
 
     private void render() {
         canvas.clear();
-        Polygon subject = withPreviewLine(polygon, previewLine);
-        Polygon clipped = null;
+        Camera camera = cameraController.getCamera();
+        Mat4 projection = cameraController.getProjection();
 
 
-        if (activeClipper == ClipperType.SUTHERLAND_HODGMAN && clippingPolygon != null) {
-            try {
-                clipped = sutherlandHodgmanClipper.clip(subject, clippingPolygon);
-            } catch (UnsupportedOperationException | IllegalArgumentException e) {
-                clipped = null;
-            }
-            if (clipped != null) {
-                scanlineFiller.fill(clipped, FILL_COLOR);
-            }
-        } else if (activeClipper == ClipperType.COHEN_SUTHERLAND && squareForClipper != null) {
-            try {
-                clipped = cohenSutherlandClipper.clip(subject, squareForClipper);
-            } catch (UnsupportedOperationException | IllegalArgumentException e) {
-                clipped = null;
-            }
-        } else {
-            scanlineFiller.fill(subject, FILL_COLOR);
+
+        if (toolbar.getShapeOptions().get("Conns").isSelected()) {
+            meshRenderer.renderTransformed(coon, camera, projection, Color.red.getRGB());
+        }
+        if (toolbar.getShapeOptions().get("ferguson").isSelected()) {
+            meshRenderer.renderTransformed(ferguson, camera, projection, Color.orange.getRGB());
+        }
+        if (toolbar.getShapeOptions().get("bezier").isSelected()) {
+            meshRenderer.renderTransformed(bezier, camera, projection, Color.white.getRGB());
         }
 
-        polygonRasterizer.rasterize(withColor(polygon, ORIGINAL_COLOR), previewLine);
 
-        if (clipped != null) {
-            polygonRasterizer.rasterize(withColor(clipped, CLIPPED_COLOR), null);
+        if (toolbar.getShapeOptions().get("koule").isSelected()) {
+            Mat4 ballModel = new Mat4RotX(Math.toRadians(45.0)).mul(new Mat4Transl(0.2, 0.5, 0.0));
+            meshRenderer.renderTransformed(ball, ballModel, camera, projection, Color.CYAN.getRGB());
         }
 
-        // Rasterize active clipping boundary
-        if (activeClipper == ClipperType.SUTHERLAND_HODGMAN && clippingPolygon != null) {
-            polygonRasterizer.rasterize(clippingPolygon, null);
-        } else if (activeClipper == ClipperType.COHEN_SUTHERLAND && squareForClipper != null) {
-            polygonRasterizer.rasterize(squareForClipper, null);
+        if (toolbar.getShapeOptions().get("pyramida").isSelected()) {
+            Mat4 pyramidModel = new Mat4RotY(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, 1.0, 0.0));
+            meshRenderer.renderTransformed(pyramid, pyramidModel, camera, projection, Color.YELLOW.getRGB());
         }
 
-        // Rasterize preview square while dragging
-        if (squareStartPoint != null && squareCurrentPoint != null) {
-            Polygon previewSquare = createRectangle(squareStartPoint, squareCurrentPoint, CLIPPING_POLYGON_COLOR);
-            polygonRasterizer.rasterize(previewSquare, null);
+        if (toolbar.getShapeOptions().get("kužel").isSelected()) {
+            Mat4 coneModel = new Mat4Scale(0.5).mul(new Mat4Transl(-0.5, 0.85, -0.3));
+            meshRenderer.renderTransformed(cone, coneModel, camera, projection, Color.pink.getRGB());
         }
 
-        if (seedFillPoint != null) {
-            seedFiller.fill(seedFillPoint.getX(), seedFillPoint.getY(), canvas.getBackgroundColor(), FILL_COLOR);
+
+
+        // Draw the X, Y, and Z axes only when selected; apply view and projection, but no object model transform.
+        if (toolbar.getAxesCheckBox().isSelected()) {
+            meshRenderer.renderLine(new Point3D(-1.1, 0.0, 0.0), new Point3D(1.1, 0.0, 0.0), camera, projection, Color.red.getRGB());
+            meshRenderer.renderLine(new Point3D(0.0, -1.1, 0.0), new Point3D(0.0, 1.1, 0.0), camera, projection, Color.green.getRGB());
+            meshRenderer.renderLine(new Point3D(0.0, 0.0, -1.1), new Point3D(0.0, 0.0, 1.1), camera, projection, Color.blue.getRGB());
         }
         canvas.repaint();
     }
 
-    private void clearDrawing() {
-        polygon.clear();
-        previewLine = null;
-        seedFillPoint = null;
-        seedFillMode = false;
-        squareDrawingMode = false;
-        squareStartPoint = null;
-        squareCurrentPoint = null;
-        clippingPolygon = null;
-        squareForClipper = null;
-        activeClipper = ClipperType.NONE;
-        toolbar.setSeedFillMode(false);
+    private void resetScene() {
+
+
+        toolbar.getAxesCheckBox().setSelected(false);
+
+        toolbar.getShapeOptions().get("koule").setSelected(true);
+        toolbar.getShapeOptions().get("kužel").setSelected(true);
+        toolbar.getShapeOptions().get("pyramida").setSelected(true);
+
+        toolbar.getShapeOptions().get("bezier").setSelected(false);
+        toolbar.getShapeOptions().get("Conns").setSelected(false);
+        toolbar.getShapeOptions().get("ferguson").setSelected(false);
+
+        cameraController.reset();
         render();
     }
 
-    private void toggleSeedFillMode() {
-        seedFillMode = !seedFillMode;
-        toolbar.setSeedFillMode(seedFillMode);
-        render();
-    }
-
-    private void fillAt(MouseEvent event) {
-        Point seed = getPoint(event);
-        Integer seedColor = canvas.getRaster().getPixel(seed.getX(), seed.getY());
-        if (seedFillPoint != null && seedColor != null && seedColor == FILL_COLOR) {
-            seedFillPoint = null;
-            render();
-            return;
-        }
-
-        boolean filled = seedFiller.fill(seed.getX(), seed.getY(), canvas.getBackgroundColor(), FILL_COLOR);
-        if (filled) {
-            seedFillPoint = seed;
-            render();
-        }
-    }
-
-    private Point getPoint(MouseEvent event) {
-        return new Point(event.getX(), event.getY());
-    }
-
-    private void startLine(MouseEvent event) {
-        seedFillPoint = null;
-        Point startPoint = polygon.getLastPoint();
-        if (startPoint == null) {
-            startPoint = getPoint(event);
-        }
-        previewLine = new Line(startPoint, startPoint, PREVIEW_COLOR);
-        render();
-    }
-
-    private Polygon withColor(Polygon source, int color) {
-        Polygon result = new Polygon();
-        for (Line line : source.getLines()) {
-            result.addLine(new Line(line.getPoint1(), line.getPoint2(), color));
-        }
-        return result;
-    }
-
-    private Polygon withPreviewLine(Polygon source, Line preview) {
-        Polygon result = new Polygon();
-        for (Line line : source.getLines()) {
-            result.addLine(line);
-        }
-        if (preview != null) {
-            result.addLine(preview);
-        }
-        return result;
-    }
-
-    private Polygon createPolygon(List<? extends Point> vertices, int color) {
-        Polygon result = new Polygon();
-        for (int i = 0; i + 1 < vertices.size(); i++) {
-            result.addLine(new Line(vertices.get(i), vertices.get(i + 1), color));
-        }
-        return result;
-    }
-
-    private Point snapPoint(Point start, Point current, boolean shiftDown) {
-        if (!shiftDown) {
-            return current;
-        }
-        int dx = current.getX() - start.getX();
-        int dy = current.getY() - start.getY();
-        if (dx == 0 && dy == 0) {
-            return current;
-        }
-        double angle = Math.atan2(dy, dx);
-        double snappedAngle = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
-        double distance = Math.hypot(dx, dy);
-        int snappedX = (int) Math.round(start.getX() + distance * Math.cos(snappedAngle));
-        int snappedY = (int) Math.round(start.getY() + distance * Math.sin(snappedAngle));
-        return new Point(snappedX, snappedY);
-    }
-
-    private void toggleSutherlandHodgmanClipper() {
-        squareDrawingMode = false;
-        squareStartPoint = null;
-        squareCurrentPoint = null;
-
-        // Ensure mutual exclusivity and proper toggling
-        if (activeClipper == ClipperType.SUTHERLAND_HODGMAN) {
-            activeClipper = ClipperType.NONE;
-            clippingPolygon = null;
-        } else {
-            activeClipper = ClipperType.SUTHERLAND_HODGMAN;
-            clippingPolygon = createPolygon(CLIPPING_POLYGON_VERTICES, CLIPPING_POLYGON_COLOR);
-            squareForClipper = null;
-        }
-        render();
-    }
-
-    private void toggleSquareDrawingMode() {
-        squareDrawingMode = !squareDrawingMode;
-        seedFillMode = false;
-        clippingPolygon = null;
-        if (squareDrawingMode) {
-            activeClipper = ClipperType.NONE;
-        }
-        render();
-    }
-
-    private Polygon createRectangle(Point p1, Point p2, int color) {
-        int xMin = Math.min(p1.getX(), p2.getX());
-        int yMin = Math.min(p1.getY(), p2.getY());
-        int xMax = Math.max(p1.getX(), p2.getX());
-        int yMax = Math.max(p1.getY(), p2.getY());
-
-        // Always define vertices in a strict, consistent clockwise order:
-        // Top-Left -> Top-Right -> Bottom-Right -> Bottom-Left
-        List<Point> vertices = List.of(
-                new Point(xMin, yMin),
-                new Point(xMax, yMin),
-                new Point(xMax, yMax),
-                new Point(xMin, yMax)
-        );
-        return createPolygon(vertices, color);
-    }
 }

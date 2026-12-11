@@ -4,7 +4,7 @@ import view.gui.Toolbar;
 
 import javax.swing.*;
 import java.awt.*;
-
+ 
 /**
  * Represents the main application window that displays the {@link Canvas}.
  * The window initializes the canvas, configures the Swing frame, and provides access to the canvas.
@@ -21,7 +21,7 @@ public class Window extends JFrame {
 
     public Window(int width, int height) {
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        setTitle("FIM UHK | PGRF1 | 2026 | Zoe Hlavinkova");
+        setTitle("FIM UHK | PGRF1 | 2026 | Zoe hlavinková");
         setLayout(new BorderLayout());
         setResizable(false);
 

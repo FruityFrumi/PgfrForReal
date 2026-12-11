@@ -11,9 +11,11 @@ import javax.swing.JPanel;
 
 public class Canvas extends JPanel {
 
+    private static final int BACKGROUND_COLOR = new Color(0x2F2F2F).getRGB();
+
     private final RasterImage raster;
 
-    private static final int BACKGROUND_COLOR = new Color(0x2F2F2F).getRGB();
+    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Constructors -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
 
     public Canvas(int width, int height) {
         setPreferredSize(new Dimension(width, height));
@@ -21,9 +23,19 @@ public class Canvas extends JPanel {
         clear();
     }
 
+    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- */
+
     public void clear() {
         raster.clear(BACKGROUND_COLOR);
     }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        raster.present(graphics);
+    }
+
+    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Getters -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
 
     public Raster getRaster() {
         return raster;
@@ -31,12 +43,6 @@ public class Canvas extends JPanel {
 
     public int getBackgroundColor() {
         return BACKGROUND_COLOR;
-    }
-
-    @Override
-    protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
-        raster.present(graphics);
     }
 
 }

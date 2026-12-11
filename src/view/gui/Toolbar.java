@@ -4,51 +4,128 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.event.ActionListener;
+import java.awt.Font;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 
-
+import view.gui.icons.ShapesIcon;
 
 public final class Toolbar extends JPanel {
-
-    private final Button seedFillButton;
-    private final Button clipperHodgmanButton;
-    private final Button clipperCohenButton;
 
     private static final Color DIVIDER = new Color(0x3A3E43);
     private static final Color BACKGROUND = new Color(0x25282C);
 
+    private final Button resetButton;
+    private final Button shapesButton;
+
+    private final CheckBox axesCheckBox;
+    private final JPopupMenu shapesPopup;
+    private final JPanel shapeOptionsPanel = new JPanel();
+    private final Map<String, CheckBox> shapeOptions = new LinkedHashMap<>();
+
+    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Constructors -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
+
     public Toolbar() {
         super(new BorderLayout());
         setOpaque(true);
+        setFocusable(true);
         setBackground(BACKGROUND);
         setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(0, 0, 1, 0, DIVIDER),
             BorderFactory.createEmptyBorder(10, 6, 4, 6)
         ));
 
-        JPanel fillControls = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        seedFillButton = new Button("Seed fill", false);
-        fillControls.setOpaque(false);
-        fillControls.add(seedFillButton);
-        add(fillControls, BorderLayout.WEST);
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        controls.setOpaque(false);
+
+        shapesButton = new Button("Tvary  ▾", false);
+        shapesButton.setOutlineVisible(false);
+        shapesButton.setIcon(new ShapesIcon());
+        shapesButton.setIconTextGap(7);
+        shapesButton.setToolTipText("Vyberte žádný, jeden nebo více tvarů");
+        JPanel shapesControl = new JPanel(new BorderLayout());
+        shapesControl.setOpaque(false);
+        shapesControl.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 6));
+        shapesControl.add(shapesButton, BorderLayout.CENTER);
+        controls.add(shapesControl);
+
+
+        axesCheckBox = new CheckBox("Osy");
+        axesCheckBox.setFont(axesCheckBox.getFont().deriveFont(Font.BOLD, 12f));
+        axesCheckBox.setToolTipText("Zobrazit souřadnicové osy");
+        controls.add(axesCheckBox);
+        add(controls, BorderLayout.WEST);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        resetButton = new Button("Reset");
+        actions.setOpaque(false);
+        actions.add(resetButton);
+        add(actions, BorderLayout.EAST);
+
+        shapesPopup = createShapesPopup();
+    }
+
+    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- */
+
+    private JPopupMenu createShapesPopup() {
+        JPopupMenu popup = new JPopupMenu();
+        popup.setOpaque(true);
+        popup.setBackground(BACKGROUND);
+        popup.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+
+        JPanel contents = new JPanel(new BorderLayout(0, 8));
+        contents.setBackground(BACKGROUND);
+        contents.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(DIVIDER),
+            BorderFactory.createEmptyBorder(12, 14, 12, 14)
+        ));
+
+        JLabel title = new JLabel("Zobrazované tvary");
+        title.setForeground(Color.WHITE);
+        title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+        contents.add(title, BorderLayout.NORTH);
+        shapeOptionsPanel.setOpaque(false);
+        shapeOptionsPanel.setLayout(new BoxLayout(shapeOptionsPanel, BoxLayout.Y_AXIS));
+        contents.add(shapeOptionsPanel, BorderLayout.CENTER);
+
+        popup.add(contents);
+        return popup;
+    }
+
+    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Setters -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
+
+    public void registerShapeOption(String shapeName) {
+        CheckBox option = new CheckBox(shapeName);
+        shapeOptions.put(shapeName, option);
+        shapeOptionsPanel.add(option);
+        shapeOptionsPanel.revalidate();
+    }
+
+    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Getters -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
+
+    public Button getShapesButton() {
+        return shapesButton;
+    }
+
+    public Button getResetButton() {
+        return resetButton;
+    }
+
+    public CheckBox getAxesCheckBox() {
+        return axesCheckBox;
+    }
 
 
 
-        JPanel ClipperHodgman = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        clipperHodgmanButton = new Button("Clipper-Hodgman", false);
-        ClipperHodgman.setOpaque(false);
-        ClipperHodgman.add(clipperHodgmanButton);
-        add(ClipperHodgman, BorderLayout.EAST);
-
-        JPanel ClipperCohen = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 0));
-        clipperCohenButton = new Button("Clipper-Cohen", false);
-        ClipperCohen.setOpaque(false);
-        ClipperCohen.add(clipperCohenButton);
-        add(ClipperCohen, BorderLayout.CENTER);
-
+    public JPopupMenu getShapesPopup() {
+        return shapesPopup;
     }
 
     @Override
@@ -58,15 +135,8 @@ public final class Toolbar extends JPanel {
         return preferredSize;
     }
 
-    public void setSeedFillMode(boolean active) {
-        seedFillButton.setText(active ? "Vyberte bod" : "Seed fill");
+    public Map<String, CheckBox> getShapeOptions() {
+        return Collections.unmodifiableMap(shapeOptions);
     }
 
-    public void addSeedFillListener(ActionListener listener) {
-        seedFillButton.addActionListener(listener);
-    }
-
-    public void addSquareClipperListener(ActionListener listener) {clipperCohenButton.addActionListener(listener);}
-
-    public void addClipperHodgmanListener(ActionListener listener) {clipperHodgmanButton.addActionListener(listener);}
 }

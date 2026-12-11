@@ -14,6 +14,7 @@ import javax.swing.JButton;
 public final class Button extends JButton {
 
     private final boolean accent;
+    private boolean outlineVisible = true;
 
     private static final Color HOVER = new Color(0xB5464F);
     private static final Color NORMAL = new Color(0xC94F58);
@@ -63,6 +64,10 @@ public final class Button extends JButton {
 
     @Override
     protected void paintBorder(Graphics graphics) {
+        if (!outlineVisible) {
+            return;
+        }
+
         Graphics2D g2 = createAntialiasedGraphics(graphics);
         g2.setColor(getOutlineColor());
         g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 9, 9);
@@ -82,6 +87,11 @@ public final class Button extends JButton {
         Graphics2D g2 = (Graphics2D) graphics.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         return g2;
+    }
+
+    public void setOutlineVisible(boolean outlineVisible) {
+        this.outlineVisible = outlineVisible;
+        repaint();
     }
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- */

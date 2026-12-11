@@ -3,8 +3,11 @@ out/
 !**/src/main/**/out/
 !**/src/test/**/out/
 .kotlin
-.idea
+.idea/*
+!.idea/modules.xml
+!.idea/misc.xml
 *.iml
+!pgrf1-template.iml
 
 ### Eclipse ###
 .apt_generated
